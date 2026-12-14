@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SignBridge — Sign Language Recognition Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>SignBridge</h1>
+        <span class="subtitle">Real-Time Sign Language Recognition Studio</span>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="studio">Live Studio</button>
+      <button class="tab" data-tab="translate">Text → Sign</button>
+      <button class="tab" data-tab="library">Gesture Library</button>
+      <button class="tab" data-tab="trainer">Sequence Trainer</button>
+      <button class="tab" data-tab="analytics">Analytics</button>
+    </nav>
+
+    <div class="telemetry">
+      <span class="pill" id="connPill">Offline</span>
+      <span class="metric"><strong id="fpsVal">0</strong> FPS</span>
+      <span class="metric"><strong id="latVal">0</strong> ms</span>
+      <span class="metric">Hands: <strong id="handsVal">0</strong>/2</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="tab-panel active" id="tab-studio">
+      <div class="studio-grid">
+        <div class="card video-card">
+          <div class="video-stage">
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="stage-empty" id="stageEmpty">
+              <p>Camera is paused</p>
+              <button class="btn primary" id="startCamBtn">Start Camera</button>
+            </div>
+            <div class="prediction-chip" id="predChip">
+              <span class="kind-badge" id="kindBadge">IDLE</span>
+              <span class="pred-label" id="predLabel">—</span>
+            </div>
+          </div>
+
+          <div class="video-controls">
+            <div class="control-group">
+              <button class="btn primary" id="toggleCamBtn">Start</button>
+              <select id="modeSelect" class="select">
+                <option value="hybrid">Hybrid (Static + Dynamic)</option>
+                <option value="dynamic">Dynamic Motion Only</option>
+                <option value="static">Static Pose Only</option>
+                <option value="ml">Custom ML Sequence</option>
+              </select>
+            </div>
+            <div class="meters">
+              <div class="meter">
+                <div class="meter-head"><span>Confidence</span><span id="confText">0%</span></div>
+                <div class="bar"><div class="bar-fill accent" id="confBar"></div></div>
+              </div>
+              <div class="meter">
+                <div class="meter-head"><span>Hold to Add</span><span id="holdText">0%</span></div>
+                <div class="bar"><div class="bar-fill amber" id="holdBar"></div></div>
+              </div>
+              <div class="meter">
+                <div class="meter-head"><span>Motion Energy</span><span id="energyText">0.00</span></div>
+                <canvas id="energySpark" width="160" height="22"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>Transcript</h2>
+              <div class="inline-actions">
+                <button class="btn ghost sm" id="undoBtn">Undo</button>
+                <button class="btn ghost sm" id="spaceBtn">Space</button>
+                <button class="btn ghost sm" id="clearBtn">Clear</button>
+              </div>
+            </div>
+            <div class="transcript-box" id="transcriptBox">
+              <span class="placeholder">Hold a gesture or perform a motion sign to build text…</span>
+            </div>
+            <div class="transcript-actions">
+              <button class="btn primary" id="speakBtn">Speak</button>
+              <button class="btn" id="copyBtn">Copy</button>
+              <button class="btn" id="exportBtn">Export .txt</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Speech Synthesis</h2>
+              <label class="switch">
+                <input type="checkbox" id="autoSpeakToggle" checked />
+                <span>Auto-speak</span>
+              </label>
+            </div>
+            <select id="voiceSelect" class="select full"></select>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Recent Events</h2>
+              <span class="muted" id="eventCount">0</span>
+            </div>
+            <ul class="history-list" id="historyList"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-translate">
+      <div class="card">
+        <div class="card-head">
+          <h2>Two-Way Interpreter: Text / Voice → Sign Guide</h2>
+          <button class="btn" id="micInputBtn">Use Microphone</button>
+        </div>
+        <div class="form-row">
+          <input type="text" id="translateInput" class="input" placeholder="Type a phrase (e.g. hello help me stop)" />
+          <button class="btn primary" id="translateBtn">Translate</button>
+        </div>
+        <div class="catalog-section">
+          <div class="chip-grid" id="translateCards"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-analytics">
+      <div class="trainer-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Session Telemetry</h2>
+            <button class="btn sm" id="refreshAnalyticsBtn">Refresh</button>
+          </div>
+          <div class="metrics-box" id="analyticsSummary">No frames processed yet.</div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Top Recognized Signs</h2>
+          </div>
+          <ul class="history-list" id="topSignsList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-library">
+      <div class="card">
+        <div class="card-head">
+          <h2>Supported Gesture Catalog</h2>
+          <span class="muted" id="catalogSummary">Loading…</span>
+        </div>
+        <div class="catalog-section">
+          <h3>Dynamic Motion Gestures</h3>
+          <div class="chip-grid" id="dynamicChips"></div>
+        </div>
+        <div class="catalog-section">
+          <h3>Two-Hand Words</h3>
+          <div class="chip-grid" id="twoHandChips"></div>
+        </div>
+        <div class="catalog-section">
+          <h3>Single-Hand Gestures</h3>
+          <div class="chip-grid" id="singleHandChips"></div>
+        </div>
+        <div class="catalog-section">
+          <h3>Custom Trained ML Classes</h3>
+          <div class="chip-grid" id="mlChips"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="tab-trainer">
+      <div class="trainer-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Record Dynamic Sequence</h2>
+            <span class="muted" id="recStatus">Idle</span>
+          </div>
+          <p class="help-text">Start the camera in Live Studio first. Enter a gesture name and record 24-frame motion sequences (e.g., THANK_YOU, PLEASE, HELP).</p>
+          <div class="form-row">
+            <input type="text" id="recLabel" class="input" placeholder="Gesture label (e.g. THANK_YOU)" />
+            <button class="btn primary" id="recordSeqBtn">Record Sequence</button>
+          </div>
+          <div class="bar lg"><div class="bar-fill indigo" id="recBar"></div></div>
+          <div class="dataset-summary" id="datasetList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Train Sequence Classifier</h2>
+            <select id="modelTypeSelect" class="select">
+              <option value="rf">Random Forest</option>
+              <option value="mlp">Neural Net (MLP)</option>
+            </select>
+          </div>
+          <p class="help-text">Trains a temporal sequence model on keyframes, mean/std pose, displacement, and wrist velocity features. Requires at least 2 labels.</p>
+          <button class="btn primary" id="trainBtn">Train Model</button>
+          <div class="metrics-box" id="trainMetrics">No trained sequence model yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
